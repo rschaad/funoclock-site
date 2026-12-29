@@ -656,8 +656,8 @@ function App() {
 
   return html`<div class="wrap">
     <header class="top">
-      <div class="id"><h1>${cfg.hostname}</h1>
-        <span class="sub">${wifi ? `${wifi.version} · ${wifi.ip}` : ''}${reset ? ' · en ligne depuis ' + uptimeText(reset.time) : ''}</span></div>
+      <div class="id"><h1><svg role="img" aria-label="Fun O’Clock" width="187" height="36"><use href="logo.svg#logo" /></svg></h1>
+        <span class="sub"><b>${cfg.hostname}</b>${wifi ? ` · ${wifi.version} · ${wifi.ip}` : ''}${reset ? ' · en ligne depuis ' + uptimeText(reset.time) : ''}</span></div>
       <div class="actions">
         <${Seg} label="Thème" value=${theme} options=${[['clair', 'Clair'], ['sombre', 'Sombre'], ['auto', 'Auto']]} onChange=${setTheme} />
       </div>

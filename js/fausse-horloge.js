@@ -45,7 +45,7 @@ window.fetch = async (url, options = {}) => {
 // ---------- Barre au-dessus de la page : retour au site, heure choisie, remise à zéro
 const barre = document.createElement('div');
 barre.className = 'simulation';
-barre.innerHTML = `<a href="../index.html">← Fun O’Clock</a><span class="quoi">Simulateur : la vraie page de réglages de l’horloge</span>
+barre.innerHTML = `<a href="../index.html">← Retour au site</a><span class="quoi">Simulateur : la vraie page de réglages de l’horloge</span>
   <span class="outils"><label>Essayer une heure <input type="time"></label><button type="button" class="btn small">Tout remettre à zéro</button></span>`;
 const style = document.createElement('style');
 style.textContent = `.simulation{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:10px 28px;border-bottom:1px solid var(--line);background:var(--card);font-size:14px}

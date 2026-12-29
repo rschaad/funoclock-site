@@ -29,8 +29,9 @@ h1,h2{margin:0;font-weight:650;letter-spacing:-.01em}
 
 /* Header */
 .top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
-.top h1{font-size:24px}
-.top .id{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.top h1 svg{display:block}
+.top .id{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}
+.top .id b{color:var(--text);font-weight:600}
 .top .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 
 /* Controls */
@@ -111,7 +112,6 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 /* Phones */
 @media (max-width:640px){
   .wrap{padding:14px 14px 40px;gap:14px}
-  .top h1{font-size:20px}
   .tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
   .tile{padding:10px 12px;border-radius:14px}
   .tile .detail{display:none}

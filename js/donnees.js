@@ -1,5 +1,5 @@
 // Extrait du firmware par tools/site.py : ne pas modifier
-export const VERSION = "1.5.0";
+export const VERSION = "1.5.1";
 export const GRILLE = ["ILXESTXFAITXUNEK", "QUATRETROISCHAUD", "SIXXDEUXCINQHUIT", "NEUFDIXONZEFROID", "SEPTXMIDIKMINUIT", "L'HEURESXETMOINS", "VINGTXCINQXDIXZB", "LEXDEMIEXQUARTLA", "1234X0123456789°", "BONNEXPAUSEXPIPE", "ACTION!XJOURNÉEV", "ANNIVERSAIREXGO!", "SOIRÉEXNUITXFÊTE", "APÉRO!XAPPÉTITDU", "WEEK-ENDXFILMTHÉ", "JEUXQUIZXZEN••••"];
 export const MOTS = {"il": [0, 0, 2], "est": [0, 3, 3], "heure": [5, 2, 5], "heures": [5, 2, 6], "et": [5, 9, 2], "moins": [5, 11, 5], "le": [7, 0, 2], "demi": [7, 3, 4], "demie": [7, 3, 5], "quart": [7, 9, 5], "cinq": [6, 6, 4], "dix": [6, 11, 3], "vingt": [6, 0, 5], "dots": [15, 12, 4]};
 export const HEURES = [[4, 10, 6], [0, 12, 3], [2, 4, 4], [1, 6, 5], [1, 0, 6], [2, 8, 4], [2, 0, 3], [4, 0, 4], [2, 12, 4], [3, 0, 4], [3, 4, 3], [3, 7, 4], [4, 5, 4]];
