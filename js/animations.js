@@ -2,6 +2,7 @@
 // Vérifiée image par image par tools/tests/simulation.py. La liste et les vitesses viennent du firmware (donnees.js).
 import { ANIMATIONS } from './donnees.js';
 
+const DUREE = 10;   // Secondes, la même pour toutes
 const AN = 16, ANN = 256, WARM = 0xFFF0B7;
 const clampi = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const round = (v) => Math.sign(v) * Math.floor(Math.abs(v) + 0.5);   // roundf() du C
@@ -16,7 +17,10 @@ export function hsl(h, s, l) {
 }
 
 class Anim {
-  constructor(horloge) { this.h = horloge; this.cycles = -1; }
+  // Chaque cycle dure DUREE secondes à la vitesse 1 : init() le prépare, step() passe à l'image suivante, this.t compte les images
+  constructor(horloge, ips) { this.h = horloge; this.cycles = -1; this.fin = DUREE * ips; }
+  commence() { this.cycles++; this.t = 0; this.init(); }
+  avance() { if (++this.t >= this.fin) this.commence(); else this.step(); }
   frnd(a, b) { return a + (b - a) * (this.h.hasard(0, 1000001) / 1000000); }
   irnd(a, b) { return this.h.hasard(a, b + 1); }
   heure() { return this.h.casesHeure(); }
@@ -30,11 +34,11 @@ const CLASSES = {
   matrix: class extends Anim {
     drop(x, first) { this.d[x] = { y: first ? this.frnd(-16, 0) : this.frnd(-12, -1), v: this.frnd(.4, 1), len: this.irnd(4, 11), dead: false }; }
     init() {
-      this.cycles++; this.t = 0; this.hold = 0; this.stop = false; this.revealed = new Set(); this.target = new Set(this.heure()); this.d = [];
+      this.stop = false; this.revealed = new Set(); this.target = new Set(this.heure()); this.d = [];
       for (let x = 0; x < AN; x++) this.drop(x, true);
     }
     step() {
-      if (++this.t > 14 * 6) this.stop = true;
+      if (this.t > 49) this.stop = true;
       let all = true;
       for (let x = 0; x < AN; x++) {
         const p = this.d[x];
@@ -46,7 +50,7 @@ const CLASSES = {
         if (p.y - p.len > AN) { if (this.stop) p.dead = true; else this.drop(x, false); }
         if (!this.d[x].dead) all = false;
       }
-      if (this.stop && all) { this.target.forEach((i) => this.revealed.add(i)); if (++this.hold > 14 * 4) this.init(); }
+      if (this.stop && all) this.target.forEach((i) => this.revealed.add(i));
     }
     draw() {
       this.d.forEach((p, x) => {
@@ -62,32 +66,42 @@ const CLASSES = {
     }
   },
 
+  // Le chariot tape chaque ligne de l'heure : toutes les lettres claquent, seules celles de l'heure restent. Puis tout s'efface à rebours
   typewriter: class extends Anim {
-    init() { this.cycles++; this.cells = this.heure(); this.n = 0; this.phase = 0; this.hold = 0; this.t = 0; }
-    step() {
-      this.t++;
-      if (this.phase === 0) { if (this.n < this.cells.length) this.n++; else this.phase = 1; }
-      else if (this.phase === 1) { if (++this.hold > 9 * 3) this.phase = 2; }
-      else if (this.n > 0) this.n = max(0, this.n - 3); else this.init();
+    init() {
+      this.date = new Set(this.heure()); this.path = [];   // Lettres frappées, et retours du chariot (-1 - case)
+      for (let y = 0; y < AN; y++) {
+        let last = -1;
+        for (let x = 0; x < AN; x++) if (this.date.has(y * AN + x)) last = x;
+        for (let x = 0; x <= last; x++) this.path.push(y * AN + x);
+        for (let x = last; x >= 0; x -= 3) this.path.push(-1 - (y * AN + x));
+      }
     }
+    step() {}
     draw() {
-      for (let k = 0; k < this.n; k++) this.put(this.cells[k], WARM, 1);
-      if (this.phase === 0 && this.n < this.cells.length && this.t % 2) this.put(this.cells[this.n], 0xFFFFFF, .8);
+      const total = this.path.length, efface = this.t > 165;
+      const n = efface ? floor(total * max(0, 196 - this.t) / 30) : this.t <= 120 ? floor(total * this.t / 120) : total + min(8, this.t - 120);
+      for (let k = 0; k < min(n, total); k++) if (this.date.has(this.path[k])) this.put(this.path[k], WARM, 1);
+      for (let k = max(0, n - 8); k < min(n, total); k++) {
+        const i = this.path[k], a = (k - n + 9) / 8;
+        if (i < 0) { if (!efface) this.max(-1 - i, 0x6FB6FF, a * .6); }
+        else if (efface) this.put(i, 0xFF5A3C, a);
+        else if (this.date.has(i)) { if (a > .6) this.put(i, 0xFFFFFF, 1); } else this.max(i, 0xFF8A3D, a * .8);
+      }
     }
   },
 
   rainbow: class extends Anim {
-    init() { this.cycles++; this.t = 0; this.date = new Set(this.heure()); }
-    step() { this.t++; }
-    draw() { for (let i = 0; i < ANN; i++) this.put(i, hsl(((i % AN + floor(i / AN)) * 14 + this.t * 4) % 360, 1, .62), this.date.has(i) ? 1 : .35); }
+    init() { this.date = new Set(this.heure()); }
+    step() {}
+    draw() { for (let i = 0; i < ANN; i++) this.put(i, hsl(((i % AN + floor(i / AN)) * 14 + floor(this.t * 1080 / this.fin)) % 360, 1, .62), this.date.has(i) ? 1 : .35); }
   },
 
   snow: class extends Anim {
-    init() { this.cycles++; this.flakes = []; this.pile = new Array(AN).fill(0); this.melt = false; this.t = 0; }
+    init() { this.flakes = []; this.pile = new Array(AN).fill(0); this.melt = false; }
     step() {
-      this.t++;
       const p = this.pile;
-      if (!this.melt && this.frnd(0, 1) < .45) this.flakes.push({ x: this.irnd(0, AN - 1), y: 0 });
+      if (this.t <= 52 && this.frnd(0, 1) < .95) this.flakes.push({ x: this.irnd(0, AN - 1), y: 0 });
       this.flakes = this.flakes.filter((f) => {
         f.y += .5;
         if (this.frnd(0, 1) < .25) f.x = clampi(f.x + (this.frnd(0, 1) < .5 ? -1 : 1), 0, AN - 1);
@@ -95,11 +109,8 @@ const CLASSES = {
         p[f.x] = min(7, p[f.x] + 1);
         return false;
       });
-      if (p.reduce((a, b) => a + b) / AN > 4.5) this.melt = true;
-      if (this.melt && this.t % 4 === 0) {
-        for (let x = 0; x < AN; x++) p[x] = max(0, p[x] - 1);
-        if (!p.some(Boolean) && !this.flakes.length) this.melt = false;
-      }
+      this.melt = this.t >= 82;   // Tous les flocons sont tombés
+      if (this.melt && this.t % 2 === 0) for (let x = 0; x < AN; x++) p[x] = max(0, p[x] - 1);
     }
     draw() {
       for (let x = 0; x < AN; x++) for (let k = 0; k < this.pile[x]; k++) this.put((AN - 1 - k) * AN + x, 0xCFE6FF, this.melt ? .6 : .85);
@@ -108,9 +119,9 @@ const CLASSES = {
   },
 
   fireworks: class extends Anim {
-    init() { this.cycles++; this.rockets = []; this.parts = []; }
+    init() { this.rockets = []; this.parts = []; }
     step() {
-      if (this.rockets.length < 2 && this.frnd(0, 1) < .08) this.rockets.push({ x: this.irnd(2, 13), y: AN - 1, top: this.irnd(2, 6), hue: this.irnd(0, 359) });
+      if (this.t < this.fin - 40 && this.rockets.length < 2 && this.frnd(0, 1) < (this.rockets.length + this.parts.length ? .08 : .3)) this.rockets.push({ x: this.irnd(2, 13), y: AN - 1, top: this.irnd(2, 6), hue: this.irnd(0, 359) });
       this.rockets = this.rockets.filter((r) => {
         r.y -= .7;
         if (r.y > r.top) return true;
@@ -130,30 +141,30 @@ const CLASSES = {
   },
 
   stars: class extends Anim {
-    init() { this.cycles++; this.date = this.heure(); this.stars = []; }
+    init() { this.date = this.heure(); this.stars = []; }
     step() {
-      if (this.stars.length < 9 && this.frnd(0, 1) < .35) this.stars.push({ i: this.irnd(0, ANN - 1), t: 0, d: this.irnd(14, 30), c: this.frnd(0, 1) < .3 ? 0xBCD7FF : 0xFFF6D8 });
+      if (this.t < this.fin - 30 && this.stars.length < 9 && this.frnd(0, 1) < .35) this.stars.push({ i: this.irnd(0, ANN - 1), t: 0, d: this.irnd(14, 30), c: this.frnd(0, 1) < .3 ? 0xBCD7FF : 0xFFF6D8 });
       this.stars = this.stars.filter((s) => ++s.t < s.d);
     }
     draw() { for (const i of this.date) this.put(i, WARM, .4); for (const s of this.stars) this.max(s.i, s.c, sin(PI * s.t / s.d)); }
   },
 
   heart: class extends Anim {
-    init() { this.cycles++; this.t = 0; }
-    step() { this.t++; }
+    init() {}
+    step() {}
     draw() {
-      const p = this.t % 12, big = p < 2 || (p >= 3 && p < 5);
-      const shape = big ? ['.##...##.', '####.####', '#########', '#########', '.#######.', '..#####..', '...###...', '....#....']
-        : ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'];
-      const x0 = floor((AN - shape[0].length) / 2), y0 = (AN - shape.length) / 2;
+      const p = this.t % 10, big = p < 2 || (p >= 3 && p < 5);   // Un battement par seconde
+      const shape = big ? ['..##....##..', '.####..####.', '############', '############', '############', '.##########.', '..########..', '...######...', '....####....', '.....##.....']
+        : ['.##....##.', '####..####', '##########', '##########', '.########.', '..######..', '...####...', '....##....'];
+      const x0 = (AN - shape[0].length) / 2, y0 = (AN - shape.length) / 2;
       shape.forEach((l, y) => [...l].forEach((ch, x) => { if (ch === '#') this.put((y0 + y) * AN + x0 + x, 0xFF3B5C, big ? 1 : .75); }));
     }
   },
 
   fire: class extends Anim {
-    init() { this.cycles++; this.heat = new Array(ANN).fill(0); }
+    init() { this.heat = new Array(ANN).fill(0); }
     step() {
-      for (let x = 0; x < AN; x++) this.heat[(AN - 1) * AN + x] = this.frnd(0, 1) < .85 ? this.frnd(.75, 1) : this.frnd(.3, .6);
+      for (let x = 0; x < AN; x++) this.heat[(AN - 1) * AN + x] = this.t >= this.fin - 15 ? 0 : this.frnd(0, 1) < .85 ? this.frnd(.75, 1) : this.frnd(.3, .6);
       for (let y = 0; y < AN - 1; y++) for (let x = 0; x < AN; x++) {
         const sx = clampi(x + this.irnd(-1, 1), 0, AN - 1);
         this.heat[y * AN + x] = max(0, this.heat[(y + 1) * AN + sx] - this.frnd(0, .16));
@@ -164,10 +175,11 @@ const CLASSES = {
 
   life: class extends Anim {
     init() {
-      this.cycles++; this.date = this.heure(); this.phase = 0; this.t = 0; this.gen = 0; this.seen = new Set(); this.cells = new Array(ANN).fill(false);
+      this.date = this.heure(); this.phase = 0; this.seen = new Set(); this.cells = new Array(ANN).fill(false);
       for (const i of this.date) this.cells[i] = true;
-      for (let k = 0; k < 22; k++) this.cells[this.irnd(0, ANN - 1)] = true;
+      this.seme();
     }
+    seme() { for (let k = 0; k < 22; k++) this.cells[this.irnd(0, ANN - 1)] = true; }
     next() {
       this.cells = this.cells.map((on, i) => {
         const x = i % AN, y = floor(i / AN);
@@ -177,22 +189,18 @@ const CLASSES = {
       });
     }
     step() {
-      this.t++;
-      if (this.phase === 0) { if (this.t > 12) { this.phase = 1; this.t = 0; } }
-      else if (this.phase === 1) {
-        this.next(); this.gen++;
+      const reste = this.fin - 16 - this.t;   // L'heure est reformée 16 images avant la fin
+      if (this.t <= 8) return;
+      if (reste >= 12) {
+        this.phase = 1; this.next();
         const key = this.cells.map(Number).join('');
-        if (this.gen > 60 || this.cells.filter(Boolean).length < 3 || this.seen.has(key)) { this.phase = 2; this.t = 0; this.todo = new Array(ANN).fill(false); for (const i of this.date) this.todo[i] = true; }
-        this.seen.add(key);
-      } else if (this.phase === 2) {
-        for (let k = 0; k < 3; k++) {
-          const extra = [], miss = [];
-          for (let i = 0; i < ANN; i++) { if (this.cells[i] && !this.todo[i]) extra.push(i); if (this.todo[i] && !this.cells[i]) miss.push(i); }
-          if (extra.length) this.cells[extra[this.irnd(0, extra.length - 1)]] = false;
-          if (miss.length) this.cells[miss[this.irnd(0, miss.length - 1)]] = true;
-        }
-        if (this.cells.every((v, i) => v === this.todo[i])) { this.phase = 3; this.t = 0; }
-      } else if (this.t > 20) this.init();
+        if (this.cells.filter(Boolean).length < 3 || this.seen.has(key)) { this.seen.clear(); this.seme(); } else this.seen.add(key);   // Figé : de nouvelles graines
+      } else if (reste >= 0) {
+        if (this.phase === 1) { this.phase = 2; this.todo = new Array(ANN).fill(false); for (const i of this.date) this.todo[i] = true; }
+        const extra = [], miss = [];
+        for (let i = 0; i < ANN; i++) { if (this.cells[i] && !this.todo[i]) extra.push(i); if (this.todo[i] && !this.cells[i]) miss.push(i); }
+        for (const [cases, v] of [[extra, false], [miss, true]]) for (let n = Math.ceil(cases.length / (reste + 1)); n > 0; n--) this.cells[cases.splice(this.irnd(0, cases.length - 1), 1)[0]] = v;
+      } else this.phase = 3;
     }
     draw() {
       const warm = this.phase === 0 || this.phase === 3;
@@ -200,36 +208,29 @@ const CLASSES = {
     }
   },
 
+  // Une galaxie à deux bras naît au centre, tourne de plus en plus vite, puis s'ouvre et découvre l'heure
   spiral: class extends Anim {
-    init() {
-      this.cycles++;
-      if (!this.order) {
-        const seen = new Set();
-        let x = 7, y = 7, dx = 1, dy = 0, len = 1;
-        const push = () => { if (x >= 0 && x < AN && y >= 0 && y < AN) seen.add(y * AN + x); };
-        push();
-        while (seen.size < ANN) {
-          for (let r = 0; r < 2; r++) { for (let k = 0; k < len; k++) { x += dx; y += dy; push(); } [dx, dy] = [-dy, dx]; }
-          len++;
-        }
-        this.order = [...seen];
-      }
-      this.date = new Set(this.heure()); this.n = 0; this.hold = 0;
-    }
-    step() { if (this.n < ANN) this.n++; else if (++this.hold > 40 * 3) this.init(); }
+    init() { this.date = new Set(this.heure()); }
+    step() {}
     draw() {
-      for (let k = 0; k < this.n; k++) if (this.date.has(this.order[k])) this.put(this.order[k], WARM, 1);
-      for (let k = max(0, this.n - 8); k < this.n; k++) if (!this.fb[this.order[k]]) this.put(this.order[k], 0x6FB6FF, (k - this.n + 9) / 9);
+      const u = this.t / this.fin, bord = u * 80, trou = (u - .68) * 80, tour = 2 * PI * (2 * u + 6 * u * u);
+      for (let i = 0; i < ANN; i++) {
+        const x = i % AN - 7.5, y = floor(i / AN) - 7.5, d = hypot(x, y);
+        if (d < trou) { if (this.date.has(i)) this.put(i, WARM, 1); continue; }
+        if (d > bord) continue;
+        const bras = .5 + .5 * cos(2 * atan2(y, x) + d * .75 - tour), a = trou > 0 && d - trou < 1.2 ? 1 : bras * bras;
+        if (a > .04) this.put(i, d < 1 ? 0xFFFFFF : hsl(floor(200 + d * 17 + u * 360), 1, .5 + .2 * a), a);
+      }
     }
   },
 
   storm: class extends Anim {
-    init() { this.cycles++; this.drops = []; this.bolt = []; this.flash = 0; }
+    init() { this.drops = []; this.bolt = []; this.flash = 0; }
     step() {
-      for (let k = 0; k < 2; k++) if (this.frnd(0, 1) < .8) this.drops.push(this.frnd(0, 1) < .75 ? { x: this.irnd(0, AN + 4), y: 0 } : { x: AN - 1, y: this.irnd(0, 8) });
+      if (this.t < this.fin - 20) for (let k = 0; k < 2; k++) if (this.frnd(0, 1) < .8) this.drops.push(this.frnd(0, 1) < .75 ? { x: this.irnd(0, AN + 4), y: 0 } : { x: AN - 1, y: this.irnd(0, 8) });
       this.drops = this.drops.filter((d) => { d.y += 1; d.x -= .5; return d.y < AN + 2 && d.x > -2; });
       if (this.flash > 0) this.flash--;
-      else if (this.frnd(0, 1) < .025) {
+      else if (this.t < this.fin - 20 && this.frnd(0, 1) < .025) {
         this.flash = 5; this.bolt = [];
         let x = this.irnd(3, 12);
         const len = this.irnd(9, 15);
@@ -248,7 +249,7 @@ const CLASSES = {
 
   hourglass: class extends Anim {
     init() {
-      this.cycles++;
+      
       if (!this.top) {
         const span = (y) => (y >= 1 && y <= 6 ? [y, 15 - y] : y === 7 || y === 8 ? [7, 8] : y >= 9 && y <= 14 ? [15 - y, y] : null);
         const row = (y, [a, b]) => Array.from({ length: b - a + 1 }, (_, k) => a + k).sort((p, q) => abs(p - 7.5) - abs(q - 7.5)).map((x) => y * AN + x);
@@ -261,9 +262,9 @@ const CLASSES = {
         }
         for (let y = 14; y >= 9; y--) this.bottom.push(...row(y, span(y)));
       }
-      this.grains = this.top.length; this.moved = 0; this.t = 0; this.pause = 0;
+      this.grains = this.top.length; this.moved = 0;
     }
-    step() { this.t++; if (this.moved < this.grains) this.moved++; else if (++this.pause > 6 * 2) this.init(); }
+    step() { if (this.moved < this.grains) this.moved++; }
     draw() {
       for (const i of this.frame) this.put(i, 0x7F9CA6, .45);
       for (let k = this.moved; k < this.top.length; k++) this.put(this.top[k], 0xFFCC66, 1);
@@ -276,29 +277,30 @@ const CLASSES = {
   },
 
   breathe: class extends Anim {
-    init() { this.cycles++; this.date = this.heure(); this.t = 0; }
-    step() { this.t++; }
+    init() { this.date = this.heure(); }
+    step() {}
     draw() { const a = .08 + .92 * (.5 - .5 * cos(2 * PI * this.t / (30 * 5))); for (const i of this.date) this.put(i, WARM, a); }
   },
 
+  // Un disque arc-en-ciel remplit la face depuis le centre, s'éteint, puis recommence une fois depuis le noir
   burst: class extends Anim {
-    init() { this.cycles++; this.r = -1; this.hold = 0; this.keep = new Set(this.heure()); }
-    step() { if (this.r < 14) this.r += .32; else if (++this.hold > 30 * 3) this.init(); }
+    init() { this.keep = new Set(this.heure()); }
+    step() {}
     draw() {
+      const moitie = this.fin / 2, u = this.t % moitie, r = u * 24 / moitie, fondu = min(1, (moitie - u) / 30);
       for (let i = 0; i < ANN; i++) {
-        const x = i % AN - 7.5, y = floor(i / AN) - 7.5, d = hypot(x, y), behind = this.r - d;
-        const hue = (round((d * 28 + atan2(y, x) * 57) % 360) + 360) % 360;
-        if (behind >= 0 && behind < 2.6) this.put(i, hsl(hue, 1, .62), 1 - behind / 3);
-        if (this.keep.has(i) && behind >= 0) this.put(i, behind < 5 ? hsl(hue, 1, .7) : WARM, 1);
+        const d = hypot(i % AN - 7.5, floor(i / AN) - 7.5);
+        if (d > r) continue;
+        const hue = (round(d * 24) - this.t * 4 + (this.t < moitie ? 0 : 180) + 3600) % 360;
+        if (this.keep.has(i)) this.put(i, 0xFFFFFF, fondu); else this.put(i, hsl(hue, 1, .6), (r - d < 1.5 ? 1 : .65) * fondu);
       }
-      if (this.r < 1.2) for (const i of [119, 120, 135, 136]) this.put(i, 0xFFFFFF, 1);
     }
   },
 
   ripple: class extends Anim {
-    init() { this.cycles++; this.waves = []; this.date = this.heure(); }
+    init() { this.waves = []; this.date = this.heure(); }
     step() {
-      if (this.frnd(0, 1) < .06 || !this.waves.length) this.waves.push({ x: this.frnd(2, 13), y: this.frnd(2, 13), age: 0 });
+      if (this.t < this.fin - 40 && (this.frnd(0, 1) < .06 || !this.waves.length)) this.waves.push({ x: this.frnd(2, 13), y: this.frnd(2, 13), age: 0 });
       this.waves = this.waves.filter((w) => ++w.age < 40);
     }
     draw() {
@@ -311,27 +313,25 @@ const CLASSES = {
   },
 
   plasma: class extends Anim {
-    init() { this.cycles++; this.t = 0; this.date = new Set(this.heure()); }
-    step() { this.t++; }
+    init() { this.date = new Set(this.heure()); }
+    step() {}
     draw() {
-      const t = this.t;
+      const w = 2 * PI * this.t / this.fin, tour = floor(this.t * 360 / this.fin);   // Vagues entières : le cycle se referme sans saut
       for (let i = 0; i < ANN; i++) {
         const x = i % AN, y = floor(i / AN);
-        const v = sin(x * .4 + t * .05) + sin(y * .3 + t * .07) + sin((x + y) * .25 + t * .03) + sin(hypot(x - 8, y - 8) * .5 - t * .06);
-        if (this.date.has(i)) this.put(i, 0xFFFFFF, 1); else this.put(i, hsl((round((v + 4) * 45) + t) % 360, .95, .55), .55);
+        const v = sin(x * .4 + w * 2) + sin(y * .3 + w * 3) + sin((x + y) * .25 + w) + sin(hypot(x - 8, y - 8) * .5 - w * 3);
+        if (this.date.has(i)) this.put(i, 0xFFFFFF, 1); else this.put(i, hsl((round((v + 4) * 45) + tour) % 360, .95, .55), .55);
       }
     }
   },
 
   warp: class extends Anim {
-    init() { this.cycles++; this.stars = []; this.keep = this.heure(); this.t = 0; this.fade = 0; }
+    init() { this.stars = []; this.keep = this.heure(); this.fade = 0; }
     step() {
-      this.t++;
-      const running = this.t < 30 * 4;
+      const running = this.t < 30 * 6;
       if (running) for (let k = 0; k < 3; k++) this.stars.push({ a: this.frnd(0, 2 * PI), d: this.frnd(0, 1.5), p: 0, v: this.frnd(.05, .15) });
       this.stars = this.stars.filter((s) => { s.p = s.d; s.d += s.v; s.v *= 1.12; return s.d < 14; });
       if (!running && this.fade < 1) this.fade = min(1, this.fade + .05);
-      if (this.fade >= 1 && this.t > 30 * 8) this.init();
     }
     point(d, a, c, alpha) {
       const x = round(7.5 + cos(a) * d), y = round(7.5 + sin(a) * d);
@@ -345,17 +345,16 @@ const CLASSES = {
 
   dust: class extends Anim {
     init() {
-      this.cycles++; this.flip = !this.flip;
+      this.flip = !this.flip;
       const a = this.heure(), b = this.h.casesDansCinqMinutes();
       const [from, to] = this.flip ? [a, b] : [b, a];
       this.on = new Set(from); this.gone = from.filter((i) => !to.includes(i)); this.come = to.filter((i) => !from.includes(i));
-      this.parts = []; this.sparks = []; this.wait = 12; this.hold = 0;
+      this.parts = []; this.sparks = []; this.wait = 12;
     }
     step() {
       if (this.wait > 0) { this.wait--; return; }
       if (this.gone.length) { const [i] = this.gone.splice(this.irnd(0, this.gone.length - 1), 1); this.on.delete(i); this.parts.push({ x: i % AN, y: floor(i / AN), life: 8 }); }
       else if (this.come.length) { const [i] = this.come.splice(this.irnd(0, this.come.length - 1), 1); this.on.add(i); this.sparks.push({ i, life: 4 }); }
-      else if (!this.parts.length && ++this.hold > 15 * 2) this.init();
       this.parts = this.parts.filter((p) => { p.y += .5; p.x += this.frnd(-.3, .3); return --p.life > 0 && p.y < AN; });
       this.sparks = this.sparks.filter((s) => --s.life > 0);
     }
@@ -366,33 +365,28 @@ const CLASSES = {
     }
   },
 
+  // Quatre passages : vers la droite, vers le bas, vers la gauche, vers le haut. La barre colore au passage les lettres de l'heure, toujours affichée
   wipe: class extends Anim {
-    init() {
-      this.cycles++; this.flip = !this.flip;
-      const a = this.heure(), b = this.h.casesDansCinqMinutes();
-      [this.from, this.to] = this.flip ? [a, b] : [b, a];
-      this.x = -2; this.hold = 0;
-    }
-    step() { if (this.x < AN + 2) this.x += .5; else if (++this.hold > 20 * 2) this.init(); }
+    init() { this.date = new Set(this.heure()); }
+    step() {}
     draw() {
-      const bx = floor(this.x);
-      for (const i of this.from) if (i % AN > bx) this.put(i, WARM, 1);
-      for (const i of this.to) if (i % AN < bx) this.put(i, WARM, 1);
-      for (let y = 0; y < AN; y++) {
-        if (bx >= 0 && bx < AN) this.put(y * AN + bx, hsl(185 + y * 6, 1, .65), 1);
-        if (bx - 1 >= 0 && bx - 1 < AN) this.put(y * AN + bx - 1, hsl(185 + y * 6, 1, .65), .45);
+      const quart = this.fin / 4, bx = floor((this.t % quart) / 2) - 2, pass = floor(this.t / quart);
+      for (const i of this.date) this.put(i, WARM, 1);
+      for (let y = 0; y < AN; y++) for (let k = 0; k < 4; k++) {
+        const x = bx - k, p = pass < 2 ? x : AN - 1 - x, i = pass % 2 ? p * AN + y : y * AN + p;
+        if (x >= 0 && x < AN) this.put(i, hsl(185 + y * 6 + pass * 60, 1, .65), this.date.has(i) ? 1 : 1 - k * .25);
       }
     }
   },
 
   aurora: class extends Anim {
-    init() { this.cycles++; this.t = 0; this.date = this.heure(); }
-    step() { this.t++; }
+    init() { this.date = this.heure(); }
+    step() {}
     draw() {
-      const t = this.t;
+      const w = 2 * PI * this.t / this.fin;
       for (let x = 0; x < AN; x++) {
-        const c = 5 + 2.5 * sin(x * .35 + t * .04) + 1.5 * sin(x * .8 - t * .03);
-        const hue = round(130 + 60 * (.5 + .5 * sin(x * .2 + t * .02)));
+        const c = 5 + 2.5 * sin(x * .35 + w) + 1.5 * sin(x * .8 - w);
+        const hue = round(130 + 60 * (.5 + .5 * sin(x * .2 + w)));
         for (let y = 0; y < AN; y++) { const e = abs(y - c); if (e <= 3.2) this.put(y * AN + x, hsl(hue > 165 ? hue + 90 : hue, .9, .58), (1 - e / 3.2) * .8); }
       }
       for (const i of this.date) this.put(i, WARM, 1);
@@ -400,12 +394,12 @@ const CLASSES = {
   },
 
   daylight: class extends Anim {
-    init() { this.cycles++; this.minute = 6 * 60; this.date = this.heure(); }
-    step() { this.minute = (this.minute + 10) % (24 * 60); }
+    init() { this.date = this.heure(); }
+    step() {}
     draw() {
       const nuit = hsl(225, .7, .45), jour = hsl(48, 1, .92);
       const stops = [[0, nuit, .45], [6, nuit, .45], [7.5, hsl(15, 1, .68), .9], [10, jour, 1], [17, jour, 1], [19, hsl(32, 1, .62), .95], [21.5, hsl(265, .6, .62), .7], [23, nuit, .45], [24, nuit, .45]];
-      const h = this.minute / 60;
+      const h = (6 + this.t * 24 / this.fin) % 24;
       let k = 0;
       while (stops[k + 1][0] <= h) k++;
       const [a, b] = [stops[k], stops[k + 1]], f = (h - a[0]) / (b[0] - a[0]);
@@ -417,4 +411,4 @@ const CLASSES = {
 // Une animation ajoutée au firmware mais pas encore traduite n'est pas proposée ; le contrôle la signale
 const connues = ANIMATIONS.filter((a) => CLASSES[a.cle]);
 export { connues as ANIMATIONS };
-export const creerAnimation = (cle, horloge) => new CLASSES[cle](horloge);
+export const creerAnimation = (def, horloge) => new CLASSES[def.cle](horloge, def.ips);

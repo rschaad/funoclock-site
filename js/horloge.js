@@ -187,9 +187,9 @@ export class Horloge {
   casesDansCinqMinutes() { const d = this.dateLocale(300); return this.casesHeure(d.getUTCHours(), d.getUTCMinutes()); }
   lancerAnimation(index, planifiee = false) {
     this.animPlanifiee = planifiee;
-    this.anim = creerAnimation(ANIMATIONS[index].cle, this);
+    this.anim = creerAnimation(ANIMATIONS[index], this);
     this.animIndex = index;
-    this.anim.init();
+    this.anim.commence();
     this.animReste = 0; this.animDernier = this.animDebut = this.millis(); this.ips = 0;
     this.dessinerAnimation();
   }
@@ -218,11 +218,11 @@ export class Horloge {
     this.animReste += dt * this.animVitesse;
     const tic = 1000 / def.ips;
     let pas = 0;
-    while (this.animReste >= tic && pas < 4) { this.animReste -= tic; this.anim.step(); pas++; }
+    while (this.animReste >= tic && pas < 4) { this.animReste -= tic; this.anim.avance(); pas++; }
     if (pas === 4) this.animReste = 0;
     if (this.animPlanifiee) {
       const duree = ms - this.animDebut;
-      if (def.cyclique ? this.anim.cycles >= 1 || duree > CONSTANTES.ANIM_CYCLE_MAX_MS : duree >= this.nombre('animation', 'duration', 10) * 1000) { this.arreterAnimation(); return; }
+      if (this.anim.cycles >= 1 || duree > CONSTANTES.ANIM_CYCLE_MAX_MS) { this.arreterAnimation(); return; }
     }
     if (!pas) return;
     this.dessinerAnimation();
@@ -236,14 +236,14 @@ export class Horloge {
     return de < a ? h >= de && h < a : h >= de || h < a;
   }
   prochaineAnimation() {
-    if (this.nombre('animation', 'enabled', 0) !== 1 || this.pauseDeNuit()) return -1;
-    if (!this.planCommence) return 0;
-    return Math.max(0, this.nombre('animation', 'interval', 60) - Math.floor((this.millis() - this.planDernier) / 1000));
+    if (this.nombre('animation', 'enabled', 0) !== 1 || !this.planCommence || this.pauseDeNuit()) return -1;
+    return Math.max(0, this.nombre('animation', 'interval', 30) - Math.floor((this.millis() - this.planDernier) / 1000));
   }
   planifierAnimation() {
+    if (!this.planCommence) { this.planCommence = true; this.planDernier = this.millis(); }   // À l'allumage : l'heure d'abord, pendant un intervalle entier
     if (this.nombre('animation', 'enabled', 0) !== 1 || this.pauseDeNuit()) { if (this.animPlanifiee) this.arreterAnimation(); return; }
     if (this.phraseEntiere || this.anim) return;
-    if (this.planCommence && this.millis() - this.planDernier < this.nombre('animation', 'interval', 60) * 1000) return;
+    if (this.millis() - this.planDernier < this.nombre('animation', 'interval', 30) * 1000) return;
     const liste = this.texte('animation', 'list', '');
     const choix = ANIMATIONS.map((_, k) => k).filter((k) => liste === '' || liste.split(',').includes(ANIMATIONS[k].cle));
     if (!choix.length) return;
@@ -252,7 +252,7 @@ export class Horloge {
       n = choix[this.hasard(0, choix.length)];
       if (choix.length > 1 && n === this.planPosition) n = choix[(choix.indexOf(n) + 1) % choix.length];
     } else n = choix.find((k) => k > this.planPosition) ?? choix[0];
-    this.planPosition = n; this.planDernier = this.millis(); this.planCommence = true;
+    this.planPosition = n; this.planDernier = this.millis();
     this.lancerAnimation(n, true);
   }
 
@@ -333,7 +333,7 @@ export class Horloge {
     const p = args.wifi_tx_power;
     if (p === 'auto' || (parseFloat(p) >= 2 && parseFloat(p) <= 20.5)) s.wifi_tx_power = p;
     const entiers = (prefixe, nom, bornes) => { for (const [k, min, max] of bornes) if (rempli(prefixe + k)) { const v = ent(args[prefixe + k]); if (v >= min && v <= max) groupe(nom)[k] = String(v); } };
-    entiers('anim_', 'animation', [['enabled', 0, 1], ['interval', 10, 86400], ['duration', 1, 600], ['pause_start', 0, 23], ['pause_end', 0, 23]]);
+    entiers('anim_', 'animation', [['enabled', 0, 1], ['interval', 10, 86400], ['pause_start', 0, 23], ['pause_end', 0, 23]]);
     if (args.anim_order === 'seq' || args.anim_order === 'random') groupe('animation').order = args.anim_order;
     if (args.anim_list !== undefined && args.anim_list.length < 400) groupe('animation').list = args.anim_list;
     if (regles !== undefined) groupe('phrases').rules = regles;

@@ -255,7 +255,6 @@ function Affichage({ cfg, light, save }) {
 
 // ---------- Onglet Animation
 const INTERVALS = [[30, '30 secondes'], [60, '1 minute'], [120, '2 minutes'], [300, '5 minutes'], [600, '10 minutes'], [900, '15 minutes'], [1800, '30 minutes'], [3600, '1 heure']];
-const DURATIONS = [[5, '5 s'], [10, '10 s'], [15, '15 s'], [20, '20 s'], [30, '30 s'], [60, '1 min']];
 const HOURS = Array.from({ length: 24 }, (_, i) => [i, i + ' h']);
 
 function AnimationTab({ cfg, anim, setAnim, save, toast }) {
@@ -267,7 +266,7 @@ function AnimationTab({ cfg, anim, setAnim, save, toast }) {
     try { setAnim({ ...anim, ...(await (await post('/animation', params)).json()) }); }
     catch (e) { toast('L\'horloge n\'a pas répondu', true); }
   };
-  const chosen = a.list === undefined || a.list === '' ? list.map((x) => x.key) : a.list === 'none' ? [] : a.list.split(',');
+  const chosen = a.list === undefined || a.list === '' ? list.map((x) => x.key) : a.list === 'none' ? [] : a.list.split(',').filter((k) => list.some((x) => x.key === k));   // Sans les animations retirées depuis
   const setList = (keys) => {
     const v = keys.length === list.length ? '' : keys.length ? keys.join(',') : 'none';
     save({ anim_list: v }, (c) => { c.animation = { ...c.animation, list: v }; });
@@ -288,8 +287,7 @@ function AnimationTab({ cfg, anim, setAnim, save, toast }) {
       <h2>Planification <label style="display:flex;align-items:center;gap:10px;font-size:14px;font-weight:400">
         <input type="checkbox" checked=${a.enabled === '1'} onChange=${(e) => setA('anim_enabled', 'enabled')(e.target.checked ? '1' : '0')} />Activée</label></h2>
       <div class=${a.enabled === '1' ? '' : 'muted'}>
-        <${Select} id="iv" label="Une animation toutes les" value=${a.interval || '60'} options=${INTERVALS} onSave=${setA('anim_interval', 'interval')} />
-        <${Select} id="du" label="Durée des animations continues" value=${a.duration || '10'} options=${DURATIONS} onSave=${setA('anim_duration', 'duration')} />
+        <${Select} id="iv" label="Une animation toutes les" value=${a.interval || '30'} options=${INTERVALS} onSave=${setA('anim_interval', 'interval')} />
         <${Select} id="or" label="Ordre" value=${a.order || 'seq'} options=${[['seq', 'À la suite'], ['random', 'Au hasard']]} onSave=${setA('anim_order', 'order')} />
         <div class="row"><span>Pause la nuit</span><span class="val">
           <select aria-label="Début de la pause" value=${a.pause_start || '23'} onChange=${(e) => setA('anim_pause_start', 'pause_start')(e.target.value)}>${HOURS.map(([v, t]) => html`<option value=${v}>${t}</option>`)}</select>
@@ -303,7 +301,7 @@ function AnimationTab({ cfg, anim, setAnim, save, toast }) {
             <button class="btn small" onClick=${() => setList(list.map((x) => x.key))}>Toutes</button>
             <button class="btn small" onClick=${() => setList([])}>Aucune</button></div>
         </details>
-        <p class="note">Les animations à cycle (Matrix, Machine à écrire, Jeu de la vie, Spirale, Sablier, Explosion, Hyperespace, Poussière, Balayage) vont au bout de leur cycle. Même heure de début et de fin : pas de pause.</p>
+        <p class="note">Chaque animation dure 10 s à la vitesse × 1. Après l'allumage, l'horloge montre d'abord l'heure pendant un intervalle entier. Même heure de début et de fin : pas de pause.</p>
       </div>
     </section>
   </div>`;
