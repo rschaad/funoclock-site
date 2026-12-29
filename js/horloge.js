@@ -57,8 +57,8 @@ export class Horloge {
     this.images = 0; this.imagesDepuis = 0; this.ips = 0;
     this.regles = [];
     this.lireRegles(this.texte('phrases', 'rules', ''), true);
-    const v = (this.reglages.animation || {}).speed;
-    if (typeof v === 'number' && v >= 0.1 && v <= 4) this.animVitesse = v;   // Comme le firmware : un texte est ignoré
+    const v = parseFloat((this.reglages.animation || {}).speed);
+    if (v >= 0.1 && v <= 4) this.animVitesse = v;
   }
 
   // ---------- Réglages et heure

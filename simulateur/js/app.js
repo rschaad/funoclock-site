@@ -184,12 +184,29 @@ function Tiles({ frame, wifi, light, cfg, anim, animLabel, onStop }) {
 }
 
 // ---------- Onglet Affichage
+// Ready-made colors: hour, minutes, dots; none = rainbow. Also read by tools/site.py for the web site: keep it valid JSON
+const PALETTES = [
+  ["Chaleureux", [[255, 196, 110], [255, 196, 110], [255, 150, 50]]],
+  ["Glacier", [[235, 245, 255], [120, 190, 255], [120, 190, 255]]],
+  ["Jardin", [[150, 235, 130], [255, 225, 120], [255, 225, 120]]],
+  ["Arc-en-ciel", null]
+];
+const PALETTE_KEYS = ['hours_on', 'minutes_on', 'seconds_on'];
+const paletteOn = (col, rgbs) => (rgbs ? col.hourmin_mode !== '1' && PALETTE_KEYS.every((k, i) => ['r', 'g', 'b'].every((ch, j) => +col[k][ch] === rgbs[i][j]))
+  : col.hourmin_mode === '1');
+
 function Affichage({ cfg, light, save }) {
   const [mode, setMode] = useState('day');
   const sensor = light && light.sensor;
   const col = cfg.colors, br = cfg.brightness;
   const dynamic = col.hourmin_mode === '1';
   const setColor = (key, arg) => (hex) => save({ [arg]: toRgbArg(hex) }, (c) => { c.colors[key] = fromHex(hex); });
+  const setPalette = (rgbs) => save(
+    { colors_hourmin_mode: rgbs ? '0' : '1', ...(rgbs && Object.fromEntries(PALETTE_KEYS.map((k, i) => ['colors_' + k, `rgb(${rgbs[i]})`]))) },
+    (c) => {
+      c.colors.hourmin_mode = rgbs ? '0' : '1';
+      if (rgbs) PALETTE_KEYS.forEach((k, i) => { const [r, g, b] = rgbs[i].map(String); c.colors[k] = { r, g, b }; });
+    });
   const b = sensor ? br[mode === 'day' ? 'day' : 'night'] : br.day;
   const pre = 'brightness_' + (sensor && mode === 'night' ? 'night' : 'day');
   return html`
@@ -198,6 +215,8 @@ function Affichage({ cfg, light, save }) {
       <section class="card" aria-label="Couleurs">
         <h2>Couleurs <${Seg} label="Mode de couleurs" value=${col.hourmin_mode} options=${[['0', 'Fixes'], ['1', 'Arc-en-ciel']]}
           onChange=${(v) => save({ colors_hourmin_mode: v }, (c) => { c.colors.hourmin_mode = v; })} /></h2>
+        <div class="chips" role="group" aria-label="Palettes">${PALETTES.map(([name, rgbs]) => { const on = paletteOn(col, rgbs); return html`
+          <button type="button" class="chip ${on ? 'on' : ''}" aria-pressed=${String(on)} onClick=${() => setPalette(rgbs)}>${name}</button>`; })}</div>
         ${!dynamic && html`
           <${ColorRow} id="c1" label="« IL EST » et l'heure" value=${toHex(col.hours_on)} onSave=${setColor('hours_on', 'colors_hours_on')} />
           <${ColorRow} id="c2" label="Minutes (cinq, dix, et quart…)" value=${toHex(col.minutes_on)} onSave=${setColor('minutes_on', 'colors_minutes_on')} />

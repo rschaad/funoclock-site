@@ -1,18 +1,12 @@
 // Page d'accueil : horloges vivantes, essai, prix selon les options, thème
 import { Horloge, motsHeure, ANIMATIONS, PHRASES, USINE } from './horloge.js';
-import { GRILLE } from './donnees.js';
+import { GRILLE, PALETTES as COULEURS } from './donnees.js';
 import { Cadran, CadranPhoto } from './cadran.js';
 
 const CONTACT = '';   // Adresse de contact. Vide : la section Contact et son lien restent masqués
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
-const rgb = (r, g, b) => ({ r: String(r), g: String(g), b: String(b) });
-const PALETTES = {
-  Chaleureux: [rgb(255, 196, 110), rgb(255, 196, 110), rgb(255, 150, 50)],
-  Glacier: [rgb(235, 245, 255), rgb(120, 190, 255), rgb(120, 190, 255)],
-  Jardin: [rgb(150, 235, 130), rgb(255, 225, 120), rgb(255, 225, 120)],
-  'Arc-en-ciel': null,
-};
+const PALETTES = Object.fromEntries(COULEURS.map(([nom, trois]) => [nom, trois && trois.map((c) => { const [r, g, b] = c.map(String); return { r, g, b }; })]));   // Celles du firmware
 function reglages(palette = 'Chaleureux') {
   const r = structuredClone(USINE), p = PALETTES[palette];
   r.timezone = r.dst = '0';   // maintenant() donne déjà l'heure du visiteur
