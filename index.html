@@ -12,14 +12,16 @@
 <meta property="og:description" content="Une horloge en mots, en français. Essayez-la dans votre navigateur.">
 <meta property="og:url" content="https://www.fun-o-clock.ch/">
 <meta property="og:image" content="https://www.fun-o-clock.ch/img/partage.jpg">
-<link rel="icon" href="favicon.ico">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="css/site.css">
 <script>document.documentElement.dataset.theme = localStorage.getItem('theme') || 'auto';</script>
 <script type="module" src="js/accueil.js"></script>
 </head>
 <body>
 <header class="tete">
-  <a class="marque" href="index.html"><b>Fun</b> O’Clock</a>
+  <a class="marque" href="index.html"><svg role="img" aria-label="Fun O’Clock" width="187" height="36"><use href="img/logo.svg#petit"/></svg></a>
   <nav aria-label="Principal">
     <a href="#essayer">Essayer</a>
     <a href="#modeles">Modèles</a>
@@ -110,7 +112,7 @@
     <p id="contact-lien"></p>
   </section>
 </main>
-<footer>Fun O’Clock · R&amp;P Studio Creation</footer>
+<footer><svg role="img" aria-label="Fun O’Clock" width="356" height="72"><use href="img/logo.svg#horizontal"/></svg><span>R&amp;P Studio Creation</span></footer>
 <noscript><p class="note">Les horloges de cette page ont besoin de JavaScript.</p></noscript>
 </body>
 </html>
