@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Fun O’Clock, l’horloge qui dit l’heure en toutes lettres</title>
+<meta name="description" content="Une horloge en mots, en français : elle écrit l'heure, vos messages et les moments à fêter. Essayez-la dans votre navigateur.">
+<link rel="canonical" href="https://www.fun-o-clock.ch/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Fun O’Clock, l’horloge qui dit l’heure en toutes lettres">
+<meta property="og:description" content="Une horloge en mots, en français. Essayez-la dans votre navigateur.">
+<meta property="og:url" content="https://www.fun-o-clock.ch/">
+<meta property="og:image" content="https://www.fun-o-clock.ch/img/partage.jpg">
+<link rel="icon" href="favicon.ico">
+<link rel="stylesheet" href="css/site.css">
+<script>document.documentElement.dataset.theme = localStorage.getItem('theme') || 'auto';</script>
+<script type="module" src="js/accueil.js"></script>
+</head>
+<body>
+<header class="tete">
+  <a class="marque" href="index.html"><b>Fun</b> O’Clock</a>
+  <nav aria-label="Principal">
+    <a href="#essayer">Essayer</a>
+    <a href="#modeles">Modèles</a>
+    <a href="simulateur/index.html">Simulateur</a>
+    <a href="#contact" data-contact hidden>Contact</a>
+  </nav>
+  <label class="theme"><span class="cache">Thème</span>
+    <select id="theme"><option value="auto">Auto</option><option value="clair">Clair</option><option value="sombre">Sombre</option></select></label>
+</header>
+
+<main>
+  <section class="ouverture">
+    <div>
+      <h1>L’heure prend la&nbsp;parole.</h1>
+      <p class="chapeau">Fun O’Clock écrit l’heure en toutes lettres. Elle dit aussi «&nbsp;Bon appétit&nbsp;», «&nbsp;Apéro&nbsp;!&nbsp;» ou «&nbsp;Bon anniversaire&nbsp;», quand vous le décidez.</p>
+      <p class="actions"><a class="bouton plein" href="#essayer">Essayer l’horloge</a> <a class="bouton" href="#modeles">Voir les prix, dès CHF&nbsp;180</a></p>
+    </div>
+    <figure>
+      <canvas id="cadran-accueil" role="img" aria-label="Horloge en mots"></canvas>
+      <figcaption id="lecture">&nbsp;</figcaption>
+    </figure>
+  </section>
+
+  <section id="essayer" class="essayer">
+    <h2>Jouez avec</h2>
+    <p class="chapeau">C’est la même grille et le même comportement que sur la vraie horloge.</p>
+    <div class="banc">
+      <canvas id="cadran-essai" role="img" aria-label="Horloge d'essai"></canvas>
+      <div class="reglages">
+        <div>
+          <h3><label for="heure">Heure</label> <output id="heure-choisie" for="heure"></output></h3>
+          <input type="range" id="heure" min="0" max="1439" step="1">
+          <p class="note"><span id="lecture-essai"></span> <button type="button" class="lien" id="maintenant" hidden>Revenir à maintenant</button></p>
+        </div>
+        <div><h3>Couleurs</h3><div class="puces" id="couleurs"></div></div>
+        <div><h3>Messages</h3><div class="puces" id="phrases"></div></div>
+        <div><h3>Animations</h3><div class="puces" id="animations"></div></div>
+        <p class="note">Il y a <span data-nombre="phrases">52</span> messages en tout. <a href="simulateur/index.html">Ouvrir le simulateur complet</a>, avec tous les réglages.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="situations">
+    <h2>Chez vous</h2>
+    <p class="chapeau">Les horloges de ces images sont à l’heure, elles aussi.</p>
+    <div class="photos">
+      <figure class="large"><div class="photo" data-photo="xxl"><img src="img/xxl.jpg" width="1448" height="1086" loading="lazy" alt="Le modèle XXL au mur d’une entrée en pierre claire"></div><figcaption><b>XXL</b>, dans l’entrée</figcaption></figure>
+      <figure><div class="photo" data-photo="original"><img src="img/original.jpg" width="1448" height="1086" loading="lazy" alt="Le modèle Original sur une table en bois, le soir"></div><figcaption><b>Original</b>, à table</figcaption></figure>
+      <figure><div class="photo" data-photo="mini"><img src="img/mini.jpg" width="720" height="540" loading="lazy" alt="Le modèle Mini sur un bureau, à côté d’une tasse"></div><figcaption><b>Mini</b>, sur le bureau</figcaption></figure>
+    </div>
+    <p class="note">Mises en scène illustrées. L’aspect final peut différer un peu.</p>
+  </section>
+
+  <section class="atouts">
+    <h2>Simple à vivre</h2>
+    <ul>
+      <li><h3>Se règle depuis le téléphone</h3><p>Une page web dans votre Wi-Fi. Pas d’application à installer, pas de compte à créer.</p></li>
+      <li><h3>Se met à l’heure toute seule</h3><p>Elle reçoit l’heure par Internet. Quatre points donnent la minute exacte.</p></li>
+      <li><h3>Retient vos rendez-vous</h3><p>«&nbsp;Apéro&nbsp;!&nbsp;» le vendredi à 18&nbsp;h, «&nbsp;Bon anniversaire&nbsp;» le bon jour, chaque année.</p></li>
+      <li><h3>S’anime quand vous voulez</h3><p><span data-nombre="animations">21</span> animations, à la demande ou à intervalles réguliers, avec une pause la nuit.</p></li>
+      <li><h3>S’améliore avec le temps</h3><p>Les nouvelles versions s’installent en un clic. Si l’une échoue, l’horloge reprend la précédente.</p></li>
+      <li><h3>Se branche en USB-C</h3><p>Un câble, une prise, et c’est prêt.</p></li>
+    </ul>
+  </section>
+
+  <section id="modeles" class="modeles">
+    <h2>Trois formats</h2>
+    <p class="chapeau">Dessinés ici à la même échelle.</p>
+    <fieldset class="options">
+      <legend>Boîtier</legend>
+      <label><input type="radio" name="boitier" value="noir" data-prix="0" checked><i class="noir"></i>Noir</label>
+      <label><input type="radio" name="boitier" value="ivoire" data-prix="75"><i class="ivoire"></i>Ivoire <small>+75</small></label>
+      <label><input type="radio" name="boitier" value="sauge" data-prix="75"><i class="sauge"></i>Vert sauge <small>+75</small></label>
+      <label><input type="radio" name="boitier" value="bordeaux" data-prix="75"><i class="bordeaux"></i>Bordeaux <small>+75</small></label>
+      <label class="facade"><input type="checkbox" id="facade">Façade personnalisée <small>+100</small></label>
+    </fieldset>
+    <div class="echelle">
+      <article style="--cm:11.5"><canvas aria-hidden="true"></canvas><h3>Mini</h3><p>11,5 cm, pour un bureau ou une étagère.</p><p class="prix" data-prix-base="180">CHF 180</p></article>
+      <article style="--cm:15"><canvas aria-hidden="true"></canvas><h3>Original</h3><p>15 cm, à poser où l’on passe souvent.</p><p class="prix" data-prix-base="250">CHF 250</p></article>
+      <article style="--cm:50"><canvas aria-hidden="true"></canvas><h3>XXL <span class="bientot">Prévu plus tard</span></h3><p>50 cm, pour habiller un mur.</p><p class="prix" data-prix-base="545">CHF 545</p></article>
+    </div>
+    <p class="note">Prix indicatifs en francs suisses, sans la livraison. Les teintes à l’écran peuvent différer un peu. La façade personnalisée comprend vos mots et leur programmation, après étude.</p>
+  </section>
+
+  <section id="contact" class="contact" data-contact hidden>
+    <h2>Elle vous plaît&nbsp;?</h2>
+    <p class="chapeau">Écrivez-nous le format, la couleur et votre idée de façade. Nous vous répondons avec un prix et un délai.</p>
+    <p id="contact-lien"></p>
+  </section>
+</main>
+<footer>Fun O’Clock · R&amp;P Studio Creation</footer>
+<noscript><p class="note">Les horloges de cette page ont besoin de JavaScript.</p></noscript>
+</body>
+</html>
