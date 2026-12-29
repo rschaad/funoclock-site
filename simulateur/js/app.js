@@ -184,48 +184,60 @@ function Tiles({ frame, wifi, light, cfg, anim, animLabel, onStop }) {
 }
 
 // ---------- Onglet Affichage
-// Ready-made colors: hour, minutes, dots; none = rainbow. Also read by tools/site.py for the web site: keep it valid JSON
+// Themes: hour, minutes, dots; none = rainbow. Also read by tools/site.py for the web site: keep it valid JSON
 const PALETTES = [
   ["Chaleureux", [[255, 196, 110], [255, 196, 110], [255, 150, 50]]],
   ["Glacier", [[235, 245, 255], [120, 190, 255], [120, 190, 255]]],
   ["Jardin", [[150, 235, 130], [255, 225, 120], [255, 225, 120]]],
+  ["Matrix", [[40, 255, 90], [234, 255, 234], [40, 255, 90]]],
   ["Arc-en-ciel", null]
 ];
-const PALETTE_KEYS = ['hours_on', 'minutes_on', 'seconds_on'];
-const paletteOn = (col, rgbs) => (rgbs ? col.hourmin_mode !== '1' && PALETTE_KEYS.every((k, i) => ['r', 'g', 'b'].every((ch, j) => +col[k][ch] === rgbs[i][j]))
+const THEME_KEYS = ['theme_hours', 'theme_minutes', 'theme_seconds'];   // Apart from the colors chosen by hand, which are kept
+const MANUAL_KEYS = ['hours_on', 'minutes_on', 'seconds_on'];
+const themeOn = (col, rgbs) => (rgbs ? col.hourmin_mode === '2' && THEME_KEYS.every((k, i) => col[k] && ['r', 'g', 'b'].every((ch, j) => +col[k][ch] === rgbs[i][j]))
   : col.hourmin_mode === '1');
 
 function Affichage({ cfg, light, save }) {
   const [mode, setMode] = useState('day');
   const sensor = light && light.sensor;
   const col = cfg.colors, br = cfg.brightness;
-  const dynamic = col.hourmin_mode === '1';
+  const dynamic = col.hourmin_mode === '1', manual = col.hourmin_mode === '0';
   const setColor = (key, arg) => (hex) => save({ [arg]: toRgbArg(hex) }, (c) => { c.colors[key] = fromHex(hex); });
-  const setPalette = (rgbs) => save(
-    { colors_hourmin_mode: rgbs ? '0' : '1', ...(rgbs && Object.fromEntries(PALETTE_KEYS.map((k, i) => ['colors_' + k, `rgb(${rgbs[i]})`]))) },
+  const setColorMode = (v) => save({ colors_hourmin_mode: v }, (c) => { c.colors.hourmin_mode = v; });
+  const setTheme = (rgbs) => (rgbs ? save(
+    { colors_hourmin_mode: '2', ...Object.fromEntries(THEME_KEYS.map((k, i) => ['colors_' + k, `rgb(${rgbs[i]})`])) },
     (c) => {
-      c.colors.hourmin_mode = rgbs ? '0' : '1';
-      if (rgbs) PALETTE_KEYS.forEach((k, i) => { const [r, g, b] = rgbs[i].map(String); c.colors[k] = { r, g, b }; });
-    });
+      c.colors.hourmin_mode = '2';
+      THEME_KEYS.forEach((k, i) => { const [r, g, b] = rgbs[i].map(String); c.colors[k] = { r, g, b }; });
+    }) : setColorMode('1'));
+  // Hour, minutes, dots: changing a color of a theme copies its three colors into the ones chosen by hand, and goes to them
+  const timeColor = (i) => toHex((!manual && col[THEME_KEYS[i]]) || col[MANUAL_KEYS[i]]);
+  const setTimeColor = (i) => (hex) => {
+    if (manual) return setColor(MANUAL_KEYS[i], 'colors_' + MANUAL_KEYS[i])(hex);
+    const three = MANUAL_KEYS.map((_, k) => (k === i ? hex : timeColor(k)));
+    save({ colors_hourmin_mode: '0', ...Object.fromEntries(MANUAL_KEYS.map((k, n) => ['colors_' + k, toRgbArg(three[n])])) },
+      (c) => { c.colors.hourmin_mode = '0'; MANUAL_KEYS.forEach((k, n) => { c.colors[k] = fromHex(three[n]); }); });
+  };
   const b = sensor ? br[mode === 'day' ? 'day' : 'night'] : br.day;
   const pre = 'brightness_' + (sensor && mode === 'night' ? 'night' : 'day');
   return html`
     <p class="note" style="margin:0">Chaque réglage s'applique aussitôt sur l'horloge et sur l'aperçu.</p>
     <div class="cols">
       <section class="card" aria-label="Couleurs">
-        <h2>Couleurs <${Seg} label="Mode de couleurs" value=${col.hourmin_mode} options=${[['0', 'Fixes'], ['1', 'Arc-en-ciel']]}
-          onChange=${(v) => save({ colors_hourmin_mode: v }, (c) => { c.colors.hourmin_mode = v; })} /></h2>
-        <div class="chips" role="group" aria-label="Palettes">${PALETTES.map(([name, rgbs]) => { const on = paletteOn(col, rgbs); return html`
-          <button type="button" class="chip ${on ? 'on' : ''}" aria-pressed=${String(on)} onClick=${() => setPalette(rgbs)}>${name}</button>`; })}</div>
+        <h2>Couleurs <${Seg} label="Mode de couleurs" value=${manual ? '0' : '2'} options=${[['0', 'Fixes'], ['2', 'Thèmes']]}
+          onChange=${(v) => (v === '0' ? setColorMode('0') : manual && (col.theme_hours ? setColorMode('2') : setTheme(PALETTES[0][1])))} /></h2>
+        ${!manual && html`<div class="chips" role="group" aria-label="Thèmes">${PALETTES.map(([name, rgbs]) => { const on = themeOn(col, rgbs); return html`
+          <button type="button" class="chip ${on ? 'on' : ''}" aria-pressed=${String(on)} onClick=${() => setTheme(rgbs)}>${name}</button>`; })}</div>`}
         ${!dynamic && html`
-          <${ColorRow} id="c1" label="« IL EST » et l'heure" value=${toHex(col.hours_on)} onSave=${setColor('hours_on', 'colors_hours_on')} />
-          <${ColorRow} id="c2" label="Minutes (cinq, dix, et quart…)" value=${toHex(col.minutes_on)} onSave=${setColor('minutes_on', 'colors_minutes_on')} />
-          <${ColorRow} id="c3" label="Points des minutes" value=${toHex(col.seconds_on)} onSave=${setColor('seconds_on', 'colors_seconds_on')} />`}
+          <${ColorRow} id="c1" label="« IL EST » et l'heure" value=${timeColor(0)} onSave=${setTimeColor(0)} />
+          <${ColorRow} id="c2" label="Minutes (cinq, dix, et quart…)" value=${timeColor(1)} onSave=${setTimeColor(1)} />
+          <${ColorRow} id="c3" label="Points des minutes" value=${timeColor(2)} onSave=${setTimeColor(2)} />`}
         ${dynamic && html`
           <${Range} id="sat" label="Saturation" value=${col.saturation} onSave=${(v) => save({ colors_saturation: v }, (c) => { c.colors.saturation = v; })} />
           <${Range} id="off" label="Décalage des couleurs" value=${col.offset} max="360" unit="°" onSave=${(v) => save({ colors_offset: v }, (c) => { c.colors.offset = v; })} />`}
         <${ColorRow} id="c5" label="Phrases spéciales" value=${toHex(col.phrases || { r: 255, g: 214, b: 10 })} onSave=${setColor('phrases', 'colors_phrases')} />
         <${ColorRow} id="c4" label="Lettres éteintes" value=${toHex(col.back)} onSave=${setColor('back', 'colors_back')} />
+        ${!manual && !dynamic && html`<p class="note">Modifier l'heure, les minutes ou les points copie les couleurs du thème dans « Fixes ».</p>`}
       </section>
       <section class="card" aria-label="Luminosité">
         <h2>Luminosité ${sensor && html`<${Seg} label="Mode réglé" value=${mode} options=${[['day', 'Jour'], ['night', 'Nuit']]} onChange=${setMode} />`}</h2>

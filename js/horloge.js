@@ -86,10 +86,10 @@ export class Horloge {
     this.changements++;
     this.leds.fill(this.couleur('back', this.luminosite('back') / 255));
     if (this.phraseEntiere && this.phrase >= 0) { this.peindre(this.casesPhrase(this.phrase), this.couleurPhrases(niveau)); return; }
-    const dyn = ent(this.reglages.colors.hourmin_mode) === 1, { heure: h, minute: m } = this;
-    const cHeure = dyn ? this.couleurDynamique(h % 12, 12, lum) : this.couleur('hours_on', niveau);
-    const cMinutes = dyn ? this.couleurDynamique(Math.floor(m / 5), 12, lum) : this.couleur('minutes_on', niveau);
-    const cPoints = dyn ? this.couleurDynamique(m % 5, 5, lum) : this.couleur('seconds_on', niveau);
+    const mode = ent(this.reglages.colors.hourmin_mode), dyn = mode === 1, theme = mode === 2 && !!this.reglages.colors.theme_hours, { heure: h, minute: m } = this;
+    const cHeure = dyn ? this.couleurDynamique(h % 12, 12, lum) : this.couleur(theme ? 'theme_hours' : 'hours_on', niveau);
+    const cMinutes = dyn ? this.couleurDynamique(Math.floor(m / 5), 12, lum) : this.couleur(theme ? 'theme_minutes' : 'minutes_on', niveau);
+    const cPoints = dyn ? this.couleurDynamique(m % 5, 5, lum) : this.couleur(theme ? 'theme_seconds' : 'seconds_on', niveau);
     const { mots, points } = motsHeure(h, m);
     const motsDeHeure = (h + (m >= 35 ? 1 : 0)) % 12 ? 4 : 3;
     mots.forEach((mot, i) => this.peindre(mot, i < motsDeHeure ? cHeure : cMinutes));
@@ -324,7 +324,7 @@ export class Horloge {
     let redemarre = args.restart === '1';
     if (rempli('hostname') && s.hostname !== args.hostname) { s.hostname = args.hostname; redemarre = true; }
     for (const r of REGLAGES_WEB) if (rempli(r.arg)) groupe(...r.chemin.slice(0, -1))[r.chemin.at(-1)] = r.max < 0 ? args[r.arg] : String(borne(ent(args[r.arg]), 0, r.max));
-    for (const nom of ['back', 'hours_on', 'minutes_on', 'seconds_on', 'phrases']) {
+    for (const nom of ['back', 'hours_on', 'minutes_on', 'seconds_on', 'phrases', 'theme_hours', 'theme_minutes', 'theme_seconds']) {
       const rgb = args['colors_' + nom];
       if (!rgb) continue;
       const v = rgb.slice(rgb.indexOf('(') + 1).split(',');
